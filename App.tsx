@@ -1,0 +1,33 @@
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import Layout from "./components/Layout";
+import Index from "./pages/Index";
+import ComingSoon from "./pages/ComingSoon";
+import NotFound from "./pages/NotFound";
+
+// Pages not built yet. Each moves out of this list when its step is done.
+const upcoming = [
+  { path: "/live", title: "Live football", step: 2 },
+  { path: "/movies", title: "Movies", step: 3 },
+  { path: "/series", title: "Series", step: 4 },
+  { path: "/watch/:id", title: "Watch", step: 5 },
+  { path: "/login", title: "Sign in", step: 6 },
+  { path: "/signup", title: "Create account", step: 6 },
+  { path: "/account", title: "Your account", step: 7 },
+  { path: "/plans", title: "Plans", step: 8 },
+];
+
+const App = () => (
+  <BrowserRouter>
+    <Routes>
+      <Route element={<Layout />}>
+        <Route path="/" element={<Index />} />
+        {upcoming.map((p) => (
+          <Route key={p.path} path={p.path} element={<ComingSoon title={p.title} step={p.step} />} />
+        ))}
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
+  </BrowserRouter>
+);
+
+export default App;

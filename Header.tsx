@@ -1,0 +1,59 @@
+import { useState } from "react";
+import { Link, NavLink } from "react-router-dom";
+
+const links = [
+  { to: "/", label: "Home", end: true },
+  { to: "/live", label: "Live football" },
+  { to: "/movies", label: "Movies" },
+  { to: "/series", label: "Series" },
+];
+
+const Header = () => {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <header className="sticky top-0 z-20 flex flex-wrap items-center gap-5 border-b border-line bg-ink/95 px-4 py-3.5 backdrop-blur sm:px-8 lg:px-14">
+      <Link to="/" className="font-display text-2xl font-extrabold tracking-tight" aria-label="Speedstar home">
+        Speed<span className="text-star">star</span>
+      </Link>
+
+      <button
+        className="ml-auto rounded-lg border border-line bg-surface px-3 py-2 md:hidden"
+        aria-expanded={open}
+        aria-controls="main-nav"
+        onClick={() => setOpen((o) => !o)}
+      >
+        Menu
+      </button>
+
+      <nav
+        id="main-nav"
+        aria-label="Main"
+        className={`${open ? "flex" : "hidden"} basis-full flex-col gap-1 md:flex md:basis-auto md:flex-1 md:flex-row`}
+      >
+        {links.map((l) => (
+          <NavLink
+            key={l.to}
+            to={l.to}
+            end={l.end}
+            onClick={() => setOpen(false)}
+            className={({ isActive }) =>
+              `rounded-full px-3.5 py-2 font-semibold ${isActive ? "bg-surface text-cream" : "text-muted hover:text-cream"}`
+            }
+          >
+            {l.label}
+          </NavLink>
+        ))}
+        <Link to="/login" className="rounded-full bg-star px-5 py-2 text-center font-bold text-black md:hidden">
+          Sign in
+        </Link>
+      </nav>
+
+      <Link to="/login" className="hidden rounded-full bg-star px-5 py-2.5 font-bold text-black hover:brightness-110 md:block">
+        Sign in
+      </Link>
+    </header>
+  );
+};
+
+export default Header;
