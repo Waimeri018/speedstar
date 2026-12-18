@@ -37,7 +37,9 @@ export const matches: Match[] = [
   { id: "f1", home: "Arsenal", away: "Liverpool", comp: "Premier League", live: true, homeScore: 2, awayScore: 1, minute: 67 },
   { id: "f2", home: "Real Madrid", away: "Barcelona", comp: "La Liga", live: true, homeScore: 1, awayScore: 1, minute: 34 },
   { id: "f3", home: "Gor Mahia", away: "AFC Leopards", comp: "FKF Premier League", live: true, homeScore: 0, awayScore: 0, minute: 12 },
+  { id: "f7", home: "Inter", away: "Milan", comp: "Serie A", live: true, homeScore: 2, awayScore: 0, minute: 78 },
   { id: "f4", home: "Bayern", away: "Dortmund", comp: "Bundesliga", live: false, kickoff: "Today 20:30" },
   { id: "f5", home: "Man City", away: "Chelsea", comp: "Premier League", live: false, kickoff: "Sat 17:00" },
   { id: "f6", home: "Kenya", away: "Uganda", comp: "Friendly", live: false, kickoff: "Sun 16:00" },
+  { id: "f8", home: "Tusker", away: "Kakamega Homeboyz", comp: "FKF Premier League", live: false, kickoff: "Sun 15:00" },
 ];
