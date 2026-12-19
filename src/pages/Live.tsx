@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { matches } from "../data/catalogue";
 import MatchRow from "../components/MatchRow";
+import Chip from "../components/Chip";
 
 type Filter = "all" | "live" | "upcoming";
 const ALL = "All competitions";
