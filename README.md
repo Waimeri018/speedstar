@@ -48,7 +48,12 @@ speedstar/
 │   │   ├── Layout.tsx      Header, page area and footer
 │   │   ├── Header.tsx
 │   │   ├── Footer.tsx
-│   │   ├── Rail.tsx        Scrolling row with a title
+│   │   ├── Hero.tsx        Rotating featured-title banner on Home
+│   │   ├── Rail.tsx        Full-width scrolling row with arrows
+│   │   ├── TitleArt.tsx    Placeholder key art from a title's colour
+│   │   ├── TitleCard.tsx   Landscape card for films and series
+│   │   ├── TopTenCard.tsx  Ranked card for the Top 10 row
+│   │   ├── TitleModal.tsx  Details panel (opened with ?title=<id>)
 │   │   ├── PosterCard.tsx
 │   │   ├── MatchCard.tsx   Compact match tile for rails
 │   │   └── MatchRow.tsx    Match row with Watch or reminder
@@ -109,7 +114,8 @@ git push -u origin main
 ## Design notes
 
 - Night-indigo background, star-gold for actions, signal-red for anything live.
-- Live football leads: the Home hero is a live scoreboard.
+- Home is a single browse page for films, series and football: a rotating featured banner, then rows for new arrivals, the Top 10, recommendations, live matches and genres.
+- Selecting any title opens a details panel with "More like this". `/?title=m1` links straight to it.
 - Responsive from phone width up, visible keyboard focus, reduced motion respected.
 
 ## License

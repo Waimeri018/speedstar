@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, NavLink, useLocation } from "react-router-dom";
 
 const links = [
   { to: "/", label: "Home", end: true },
@@ -10,9 +10,22 @@ const links = [
 
 const Header = () => {
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const { pathname } = useLocation();
+
+  // On Home the header sits over the banner and turns solid once you scroll.
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  const overlay = pathname === "/" && !scrolled && !open;
 
   return (
-    <header className="sticky top-0 z-20 flex flex-wrap items-center gap-5 border-b border-line bg-ink/95 px-4 py-3.5 backdrop-blur sm:px-8 lg:px-14">
+    <header className={`sticky top-0 z-20 flex flex-wrap items-center gap-5 border-b px-4 py-3.5 transition-colors duration-300 sm:px-8 lg:px-14 ${
+        overlay ? "border-transparent bg-transparent" : "border-line bg-ink/95 backdrop-blur"
+      }`}>
       <Link to="/" className="font-display text-2xl font-extrabold tracking-tight" aria-label="Speedstar home">
         Speed<span className="text-star">star</span>
       </Link>
@@ -38,7 +51,7 @@ const Header = () => {
             end={l.end}
             onClick={() => setOpen(false)}
             className={({ isActive }) =>
-              `rounded-full px-3.5 py-2 font-semibold ${isActive ? "bg-surface text-cream" : "text-muted hover:text-cream"}`
+              `rounded-full px-3.5 py-2 font-semibold ${isActive ? "bg-surface/80 text-cream" : "text-cream/75 hover:text-cream"}`
             }
           >
             {l.label}
