@@ -7,15 +7,6 @@ import Chip from "../components/Chip";
 type Filter = "all" | "live" | "upcoming";
 const ALL = "All competitions";
 
-const Chip = ({ active, onClick, children }: { active: boolean; onClick: () => void; children: string }) => (
-  <button
-    aria-pressed={active}
-    onClick={onClick}
-    className={`rounded-full border px-4 py-1.5 text-sm font-semibold ${active ? "border-star bg-star text-black" : "border-line text-muted hover:text-cream"}`}
-  >
-    {children}
-  </button>
-);
 
 const Live = () => {
   const [params] = useSearchParams();
