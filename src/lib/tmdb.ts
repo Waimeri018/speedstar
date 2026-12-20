@@ -49,7 +49,7 @@ export type Summary = {
 export type Page = { items: Summary[]; page: number; totalPages: number; totalResults: number };
 export type Named = { id: number; name: string };
 export type Provider = { id: number; name: string; logo: string | null };
-export type Availability = { link: string; stream: Provider[]; rent: Provider[]; buy: Provider[] };
+export type Availability = { link: string; free: Provider[]; ads: Provider[]; stream: Provider[]; rent: Provider[]; buy: Provider[] };
 export type CastMember = { id: number; name: string; character: string; photo: string | null };
 
 export type TitleDetails = Summary & {
@@ -97,7 +97,7 @@ type RawDetails = RawItem & {
   credits?: { cast?: { id: number; name: string; character?: string; profile_path?: string | null }[] };
   recommendations?: RawPage;
   "watch/providers"?: {
-    results?: Record<string, { link?: string; flatrate?: RawProvider[]; rent?: RawProvider[]; buy?: RawProvider[] }>;
+    results?: Record<string, { link?: string; free?: RawProvider[]; ads?: RawProvider[]; flatrate?: RawProvider[]; rent?: RawProvider[]; buy?: RawProvider[] }>;
   };
 };
 
@@ -168,7 +168,7 @@ export const trendingAll = (signal?: AbortSignal) =>
 export const trending = (kind: MediaKind, signal?: AbortSignal) =>
   get<RawPage>(`/trending/${kind}/week`, {}, signal).then((r) => toPage(r, kind).items);
 
-export type DiscoverOptions = { page?: number; genre?: string; country?: string; sort?: Sort };
+export type DiscoverOptions = { page?: number; genre?: string; country?: string; sort?: Sort; freeIn?: string };
 
 /** Browse everything TMDB knows about, filtered by genre, country of origin and sort order. */
 export function discover(kind: MediaKind, o: DiscoverOptions = {}, signal?: AbortSignal): Promise<Page> {
@@ -179,6 +179,11 @@ export function discover(kind: MediaKind, o: DiscoverOptions = {}, signal?: Abor
     with_origin_country: o.country,
     include_adult: "false",
   };
+  // Only titles that can be watched at no cost (free, or free with ads) in the chosen country.
+  if (o.freeIn) {
+    params.watch_region = o.freeIn;
+    params.with_watch_monetization_types = "free|ads";
+  }
   if (o.sort === "top") {
     params.sort_by = "vote_average.desc";
     params["vote_count.gte"] = o.country ? 50 : 300; // keeps one-vote wonders out of the top
@@ -223,7 +228,14 @@ export async function details(kind: MediaKind, id: number, signal?: AbortSignal)
 
   const availability: Record<string, Availability> = {};
   for (const [code, a] of Object.entries(r["watch/providers"]?.results || {})) {
-    availability[code] = { link: a.link || "", stream: toProviders(a.flatrate), rent: toProviders(a.rent), buy: toProviders(a.buy) };
+    availability[code] = {
+      link: a.link || "",
+      free: toProviders(a.free),
+      ads: toProviders(a.ads),
+      stream: toProviders(a.flatrate),
+      rent: toProviders(a.rent),
+      buy: toProviders(a.buy),
+    };
   }
 
   return {
