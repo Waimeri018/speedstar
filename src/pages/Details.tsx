@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useAsync } from "../hooks/useAsync";
+import { REFRESH_SECONDS } from "../lib/config";
 import { addRecent } from "../lib/recent";
 import { details, guessRegion, img, languageName, regionName, type MediaKind } from "../lib/tmdb";
 import Rating from "../components/Rating";
@@ -38,15 +39,19 @@ const Details = () => {
   const { data: d, error, loading, retry } = useAsync(
     (signal) => (valid ? details(kind as MediaKind, Number(id), signal) : Promise.reject(new Error("bad-link"))),
     [kind, id],
+    REFRESH_SECONDS,
   );
   const [region, setRegion] = useState("");
 
+  // Runs when a different title opens, not on every background refresh.
+  const openedId = d ? `${d.kind}-${d.id}` : "";
   useEffect(() => {
     if (d) {
       addRecent({ id: d.id, kind: d.kind, title: d.title });
       window.scrollTo?.(0, 0);
     }
-  }, [d]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openedId]);
 
   const regions = useMemo(() => (d ? Object.keys(d.availability).sort((a, b) => regionName(a).localeCompare(regionName(b))) : []), [d]);
   const activeRegion = useMemo(() => {
@@ -184,7 +189,7 @@ const Details = () => {
               </div>
               {where ? (
                 <div className="space-y-4">
-                  {([["Stream", where.stream], ["Rent", where.rent], ["Buy", where.buy]] as const).map(
+                  {([["Watch free", where.free], ["Free with ads", where.ads], ["Stream with a subscription", where.stream], ["Rent", where.rent], ["Buy", where.buy]] as const).map(
                     ([label, list]) =>
                       list.length > 0 && (
                         <div key={label}>
