@@ -9,9 +9,8 @@ const Footer = () => (
       <Link to="/live" className="hover:text-star">Live football</Link>
       <Link to="/movies" className="hover:text-star">Movies</Link>
       <Link to="/series" className="hover:text-star">Series</Link>
-      <Link to="/plans" className="hover:text-star">Plans</Link>
     </nav>
-    <p>Speedstar streams only content it is licensed to show. Live match listings are placeholders.</p>
+    <p>Speedstar is free to use. There are no subscriptions and no ads. Live match listings are placeholders.</p>
     <p className="mt-2">
       Film and series information, images and ratings come from{" "}
       <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer" className="underline hover:text-star">
