@@ -21,11 +21,12 @@ const Browse = ({ kind, heading, blurb, noun }: Props) => {
   const [params, setParams] = useSearchParams();
   const genre = params.get("genre") || "";
   const country = params.get("country") || "";
+  const free = params.get("free") || "";
   const sort = (SORTS.find((s) => s.value === params.get("sort"))?.value ?? "popular") as Sort;
 
   const genreList = useAsync(() => genres(kind), [kind]);
   const countryList = useAsync(() => countries(), []);
-  const list = usePaged((page, signal) => discover(kind, { page, genre, country, sort }, signal), [kind, genre, country, sort]);
+  const list = usePaged((page, signal) => discover(kind, { page, genre, country, sort, freeIn: free }, signal), [kind, genre, country, sort, free]);
 
   const setFilter = (key: string, value: string) => {
     const next = new URLSearchParams(params);
@@ -66,6 +67,17 @@ const Browse = ({ kind, heading, blurb, noun }: Props) => {
             </select>
           </label>
           <label className="block text-sm text-muted">
+            Free to watch in
+            <select className={`${select} mt-1 block`} value={free} onChange={(e) => setFilter("free", e.target.value)}>
+              <option value="">Show everything</option>
+              {countryList.data?.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-sm text-muted">
             Sort by
             <select className={`${select} mt-1 block`} value={sort} onChange={(e) => setFilter("sort", e.target.value === "popular" ? "" : e.target.value)}>
               {SORTS.map((s) => (
@@ -75,7 +87,7 @@ const Browse = ({ kind, heading, blurb, noun }: Props) => {
               ))}
             </select>
           </label>
-          {(genre || country || sort !== "popular") && (
+          {(genre || country || free || sort !== "popular") && (
             <button type="button" onClick={() => setParams({}, { replace: true })} className="pb-2 text-sm font-semibold text-star underline">
               Clear filters
             </button>
