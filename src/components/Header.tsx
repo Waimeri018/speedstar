@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 
 const links = [
   { to: "/", label: "Home", end: true },
@@ -12,6 +12,16 @@ const Header = () => {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const [query, setQuery] = useState("");
+
+  const search = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = query.trim();
+    if (!q) return;
+    setOpen(false);
+    navigate(`/search?q=${encodeURIComponent(q)}`);
+  };
 
   // On Home the header sits over the banner and turns solid once you scroll.
   useEffect(() => {
@@ -57,6 +67,19 @@ const Header = () => {
             {l.label}
           </NavLink>
         ))}
+        <form role="search" onSubmit={search} className="mt-2 flex md:ml-auto md:mt-0">
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label="Search movies and series"
+            placeholder="Search movies and series"
+            className="w-full rounded-l-full border border-line bg-surface px-4 py-2 text-sm text-cream placeholder:text-muted md:w-60"
+          />
+          <button type="submit" className="rounded-r-full bg-star px-4 py-2 text-sm font-bold text-black">
+            Search
+          </button>
+        </form>
         <Link to="/login" className="rounded-full bg-star px-5 py-2 text-center font-bold text-black md:hidden">
           Sign in
         </Link>
