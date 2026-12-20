@@ -11,7 +11,15 @@ const Footer = () => (
       <Link to="/series" className="hover:text-star">Series</Link>
       <Link to="/plans" className="hover:text-star">Plans</Link>
     </nav>
-    <p>Speedstar streams only content it is licensed to show. Sample titles on this site are placeholders.</p>
+    <p>Speedstar streams only content it is licensed to show. Live match listings are placeholders.</p>
+    <p className="mt-2">
+      Film and series information, images and ratings come from{" "}
+      <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer" className="underline hover:text-star">
+        TMDB
+      </a>
+      . This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability data provided by
+      JustWatch.
+    </p>
   </footer>
 );
 
