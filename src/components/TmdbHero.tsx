@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAsync } from "../hooks/useAsync";
+import { REFRESH_SECONDS } from "../lib/config";
 import { img, trendingAll } from "../lib/tmdb";
 import Rating from "./Rating";
 
 /** Full-width banner that rotates through this week's trending titles. */
 const TmdbHero = () => {
-  const { data } = useAsync((s) => trendingAll(s).then((l) => l.filter((t) => t.backdrop).slice(0, 5)), []);
+  const { data } = useAsync((s) => trendingAll(s).then((l) => l.filter((t) => t.backdrop).slice(0, 5)), [], REFRESH_SECONDS);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const count = data?.length ?? 0;
