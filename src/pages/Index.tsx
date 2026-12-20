@@ -1,70 +1,58 @@
-import { byGenre, matches, movies, newArrivals, recommended, series, topTen } from "../data/catalogue";
-import Hero from "../components/Hero";
+import { useMemo } from "react";
+import { matches } from "../data/catalogue";
+import DataRail from "../components/DataRail";
 import MatchCard from "../components/MatchCard";
 import Rail from "../components/Rail";
-import TitleCard from "../components/TitleCard";
-import TitleModal from "../components/TitleModal";
-import TopTenCard from "../components/TopTenCard";
+import SetupNotice from "../components/SetupNotice";
+import TmdbHero from "../components/TmdbHero";
+import { getRecent } from "../lib/recent";
+import { discover, recommendations, trending } from "../lib/tmdb";
 
 const live = matches.filter((m) => m.live);
 const upcoming = matches.filter((m) => !m.live);
 
-const Index = () => (
-  <>
-    <Hero />
+const Index = () => {
+  const last = useMemo(() => getRecent()[0], []);
 
-    <div className="relative z-[2] -mt-16">
-      <Rail title="New on Speedstar">
-        {newArrivals.map((t) => <TitleCard key={t.id} title={t} />)}
-      </Rail>
+  return (
+    <>
+      <TmdbHero />
+      <SetupNotice />
 
-      <Rail title="Top 10 on Speedstar today">
-        {topTen.map((t, i) => <TopTenCard key={t.id} title={t} rank={i + 1} />)}
-      </Rail>
+      <div className="relative z-[2] -mt-16">
+        {last && (
+          <DataRail
+            key={`${last.kind}-${last.id}`}
+            title={`Because you viewed ${last.title}`}
+            load={(s) => recommendations(last.kind, last.id, s)}
+          />
+        )}
 
-      <Rail title="Recommended for you" subtitle="Picked from the films and series you watch most">
-        {recommended.map((t) => <TitleCard key={t.id} title={t} />)}
-      </Rail>
+        <DataRail title="Trending films this week" to="/movies" load={(s) => trending("movie", s)} />
+        <DataRail title="Trending series this week" to="/series" load={(s) => trending("tv", s)} />
 
-      <Rail title="Live football now" to="/live">
-        {live.map((m) => <MatchCard key={m.id} match={m} />)}
-      </Rail>
+        <Rail title="Live football now" to="/live">
+          {live.map((m) => <MatchCard key={m.id} match={m} />)}
+        </Rail>
 
-      <Rail title="Popular films" to="/movies">
-        {movies.map((t) => <TitleCard key={t.id} title={t} />)}
-      </Rail>
+        <DataRail title="Highest-rated films" to="/movies?sort=top" load={(s) => discover("movie", { sort: "top" }, s).then((p) => p.items)} />
+        <DataRail title="Highest-rated series" to="/series?sort=top" load={(s) => discover("tv", { sort: "top" }, s).then((p) => p.items)} />
+        <DataRail title="Action and adventure films" to="/movies?genre=28" load={(s) => discover("movie", { genre: "28" }, s).then((p) => p.items)} />
+        <DataRail title="Comedies to lift your mood" to="/movies?genre=35" load={(s) => discover("movie", { genre: "35" }, s).then((p) => p.items)} />
+        <DataRail title="Crime series" to="/series?genre=80" load={(s) => discover("tv", { genre: "80" }, s).then((p) => p.items)} />
+        <DataRail title="Made in Africa" load={(s) => discover("movie", { country: "NG|KE|ZA|GH|EG|TZ|UG|MA|SN" }, s).then((p) => p.items)} />
+        <DataRail title="Bollywood and Indian cinema" to="/movies?country=IN" load={(s) => discover("movie", { country: "IN" }, s).then((p) => p.items)} />
+        <DataRail title="Korean and Japanese series" load={(s) => discover("tv", { country: "KR|JP" }, s).then((p) => p.items)} />
+        <DataRail title="Latin American stories" load={(s) => discover("movie", { country: "MX|BR|AR|CO|CL" }, s).then((p) => p.items)} />
 
-      <Rail title="Binge-worthy series" to="/series">
-        {series.map((t) => <TitleCard key={t.id} title={t} />)}
-      </Rail>
+        <Rail title="Kick-offs coming up" to="/live">
+          {upcoming.map((m) => <MatchCard key={m.id} match={m} />)}
+        </Rail>
 
-      <Rail title="Thrillers and crime">
-        {byGenre("Thriller", "Crime", "Mystery").map((t) => <TitleCard key={t.id} title={t} />)}
-      </Rail>
-
-      <Rail title="Action and adventure">
-        {byGenre("Action", "Adventure", "Sci-fi").map((t) => <TitleCard key={t.id} title={t} />)}
-      </Rail>
-
-      <Rail title="Comedies to lift your mood">
-        {byGenre("Comedy", "Family").map((t) => <TitleCard key={t.id} title={t} />)}
-      </Rail>
-
-      <Rail title="Dramas and love stories">
-        {byGenre("Drama", "Romance", "Music").map((t) => <TitleCard key={t.id} title={t} />)}
-      </Rail>
-
-      <Rail title="Kick-offs coming up" to="/live">
-        {upcoming.map((m) => <MatchCard key={m.id} match={m} />)}
-      </Rail>
-
-      <Rail title="Documentaries and sport">
-        {byGenre("Documentary", "Sports").map((t) => <TitleCard key={t.id} title={t} />)}
-      </Rail>
-    </div>
-
-    <TitleModal />
-  </>
-);
+        <DataRail title="Documentaries" to="/movies?genre=99" load={(s) => discover("movie", { genre: "99" }, s).then((p) => p.items)} />
+      </div>
+    </>
+  );
+};
 
 export default Index;
