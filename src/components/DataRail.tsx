@@ -1,4 +1,5 @@
 import { useAsync } from "../hooks/useAsync";
+import { REFRESH_SECONDS } from "../lib/config";
 import type { Summary } from "../lib/tmdb";
 import Rail from "./Rail";
 import Tile from "./Tile";
@@ -7,7 +8,7 @@ type Props = { title: string; load: (signal: AbortSignal) => Promise<Summary[]>;
 
 /** A scrolling row that loads its own titles, with a loading state and retry. */
 const DataRail = ({ title, load, to, subtitle }: Props) => {
-  const { data, error, loading, retry } = useAsync(load, []);
+  const { data, error, loading, retry } = useAsync(load, [], REFRESH_SECONDS);
 
   if (!loading && !error && !data?.length) return null;
 
