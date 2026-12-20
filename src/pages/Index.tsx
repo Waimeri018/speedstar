@@ -6,13 +6,14 @@ import Rail from "../components/Rail";
 import SetupNotice from "../components/SetupNotice";
 import TmdbHero from "../components/TmdbHero";
 import { getRecent } from "../lib/recent";
-import { discover, recommendations, trending } from "../lib/tmdb";
+import { discover, guessRegion, recommendations, regionName, trending } from "../lib/tmdb";
 
 const live = matches.filter((m) => m.live);
 const upcoming = matches.filter((m) => !m.live);
 
 const Index = () => {
   const last = useMemo(() => getRecent()[0], []);
+  const region = useMemo(() => guessRegion() || "US", []);
 
   return (
     <>
@@ -28,6 +29,12 @@ const Index = () => {
           />
         )}
 
+        <DataRail
+          title={`Free to watch in ${regionName(region)}`}
+          subtitle="Films you can watch at no cost, free or with ads"
+          to={`/movies?free=${region}`}
+          load={(s) => discover("movie", { freeIn: region }, s).then((p) => p.items)}
+        />
         <DataRail title="Trending films this week" to="/movies" load={(s) => trending("movie", s)} />
         <DataRail title="Trending series this week" to="/series" load={(s) => trending("tv", s)} />
 
