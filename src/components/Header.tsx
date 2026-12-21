@@ -6,6 +6,7 @@ const links = [
   { to: "/live", label: "Live football" },
   { to: "/movies", label: "Movies" },
   { to: "/series", label: "Series" },
+  { to: "/classics", label: "Free films" },
 ];
 
 const Header = () => {
