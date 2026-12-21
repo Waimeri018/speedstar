@@ -12,6 +12,7 @@ const Search = () => {
     (page, signal) =>
       q ? searchAll(q, page, signal) : Promise.resolve({ items: [], page: 1, totalPages: 1, totalResults: 0 }),
     [q],
+    (t) => `${t.kind}-${t.id}`,
   );
 
   return (
