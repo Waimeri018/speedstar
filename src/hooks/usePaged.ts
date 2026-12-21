@@ -1,28 +1,35 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { describeError, type Page, type Summary } from "../lib/tmdb";
+import { describeError } from "../lib/tmdb";
 
-type State = { items: Summary[]; page: number; totalPages: number; total: number; loading: boolean; error: string };
-const EMPTY: State = { items: [], page: 0, totalPages: 0, total: 0, loading: true, error: "" };
+export type PageOf<T> = { items: T[]; page: number; totalPages: number; totalResults: number };
+type State<T> = { items: T[]; page: number; totalPages: number; total: number; loading: boolean; error: string };
 
 /** Loads a list one page at a time. Restarts from page 1 whenever `deps` change. */
-export function usePaged(fetchPage: (page: number, signal: AbortSignal) => Promise<Page>, deps: unknown[]) {
-  const [state, setState] = useState<State>(EMPTY);
+export function usePaged<T>(
+  fetchPage: (page: number, signal: AbortSignal) => Promise<PageOf<T>>,
+  deps: unknown[],
+  keyOf: (item: T) => string,
+) {
+  const empty: State<T> = { items: [], page: 0, totalPages: 0, total: 0, loading: true, error: "" };
+  const [state, setState] = useState<State<T>>(empty);
   const fetchRef = useRef(fetchPage);
   fetchRef.current = fetchPage;
+  const keyRef = useRef(keyOf);
+  keyRef.current = keyOf;
   const ctrl = useRef<AbortController>();
 
   const load = useCallback((page: number, reset: boolean) => {
     ctrl.current?.abort();
     const c = new AbortController();
     ctrl.current = c;
-    setState((s) => ({ ...(reset ? EMPTY : s), loading: true, error: "" }));
+    setState((s) => ({ ...(reset ? { items: [], page: 0, totalPages: 0, total: 0 } : s), loading: true, error: "" }));
     fetchRef
       .current(page, c.signal)
       .then((r) => {
         if (c.signal.aborted) return;
         setState((s) => {
-          const seen = new Set((reset ? [] : s.items).map((i) => `${i.kind}-${i.id}`));
-          const fresh = r.items.filter((i) => !seen.has(`${i.kind}-${i.id}`));
+          const seen = new Set((reset ? [] : s.items).map(keyRef.current));
+          const fresh = r.items.filter((i) => !seen.has(keyRef.current(i)));
           return {
             items: reset ? fresh : [...s.items, ...fresh],
             page: r.page,
