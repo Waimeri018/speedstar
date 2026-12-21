@@ -1,7 +1,7 @@
 // Paste your TMDB token between the quotes below.
 // Get one free at https://www.themoviedb.org/settings/api
 // (use the long "API Read Access Token", or the short "API Key").
-const PASTE_TMDB_TOKEN_HERE = "";
+const PASTE_TMDB_TOKEN_HERE = "eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiIxYjQxNmFmNTExMDJlNjlkMThjNDBhNmQ1MjMxYWI1MyIsIm5iZiI6MTc5NzgwMjY1OS43NDg5OTk4LCJzdWIiOiI2YjI4NGFhM2RhOWQ5NmE5Zjg3NDMyMGYiLCJzY29wZXMiOlsiYXBpX3JlYWQiXSwidmVyc2lvbiI6MX0.35Z_7bjvXwT-CbcMSdAoTBwTawoqxgMzykbt1cNcXxo";
 
 export const TMDB_TOKEN: string = (import.meta.env.VITE_TMDB_TOKEN as string | undefined) || PASTE_TMDB_TOKEN_HERE;
 
