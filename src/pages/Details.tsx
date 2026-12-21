@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useAsync } from "../hooks/useAsync";
 import { REFRESH_SECONDS } from "../lib/config";
 import { addRecent } from "../lib/recent";
-import { details, guessRegion, img, languageName, regionName, type MediaKind } from "../lib/tmdb";
+import { findFreeFilm } from "../lib/archive";
+import { findInLibrary, type WatchSource } from "../lib/library";
+import { details, img, languageName, regionName, type MediaKind } from "../lib/tmdb";
 import Rating from "../components/Rating";
 import Rail from "../components/Rail";
 import SetupNotice from "../components/SetupNotice";
@@ -38,13 +40,24 @@ const Details = () => {
     [kind, id],
     REFRESH_SECONDS,
   );
-  const [region, setRegion] = useState("");
-  const [playing, setPlaying] = useState(false);
+  const [trailerPlaying, setTrailerPlaying] = useState(false);
+  const [filmPlaying, setFilmPlaying] = useState(false);
+
+  // A free full version: first anything you added in src/data/library.ts, then a strict match in the Internet Archive.
+  const fromLibrary = d ? findInLibrary(d.kind, d.id) : null;
+  const archive = useAsync(
+    (signal) => (d && d.kind === "movie" && !fromLibrary ? findFreeFilm(d.title, d.year, signal) : Promise.resolve(null)),
+    [d ? `${d.kind}-${d.id}` : ""],
+  );
+  const source: WatchSource | null =
+    fromLibrary || (archive.data ? { type: "frame", src: archive.data.embed, credit: "Streamed free from the Internet Archive." } : null);
+  const checking = !!d && !fromLibrary && d.kind === "movie" && archive.loading;
 
   // Runs when a different title opens, not on every background refresh.
   const openedId = d ? `${d.kind}-${d.id}` : "";
   useEffect(() => {
-    setPlaying(false);
+    setTrailerPlaying(false);
+    setFilmPlaying(false);
     if (d) {
       addRecent({ id: d.id, kind: d.kind, title: d.title });
       window.scrollTo?.(0, 0);
@@ -52,30 +65,14 @@ const Details = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openedId]);
 
-  const regions = useMemo(() => (d ? Object.keys(d.availability).sort((a, b) => regionName(a).localeCompare(regionName(b))) : []), [d]);
-  const activeRegion = useMemo(() => {
-    if (!d) return "";
-    if (region && d.availability[region]) return region;
-    const mine = guessRegion();
-    if (mine && d.availability[mine]) return mine;
-    return d.availability.US ? "US" : regions[0] || "";
-  }, [d, region, regions]);
-  const where = d && activeRegion ? d.availability[activeRegion] : undefined;
-
   const playTrailer = () => {
-    setPlaying(true);
+    setTrailerPlaying(true);
     document.getElementById("trailer")?.scrollIntoView?.({ behavior: "smooth", block: "center" });
   };
-  // The best way to watch right now: free first, then a subscription service, then rent or buy.
-  const watchLabel = where
-    ? where.free.length || where.ads.length
-      ? "Watch free now"
-      : where.stream.length
-        ? "Watch now"
-        : where.rent.length || where.buy.length
-          ? "Rent or buy"
-          : ""
-    : "";
+  const playFilm = () => {
+    setFilmPlaying(true);
+    document.getElementById("watch")?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+  };
 
   if (!valid) {
     return (
@@ -153,7 +150,16 @@ const Details = () => {
                 <h2 className="mt-6 text-sm font-bold uppercase tracking-[0.2em] text-muted">The story</h2>
                 <p className="mt-1 max-w-3xl text-lg text-cream/90">{d.overview || "No description is available yet."}</p>
 
-                <div className="mt-6 flex flex-wrap gap-3">
+                <div className="mt-6 flex flex-wrap items-center gap-3">
+                  {source && (
+                    <button
+                      type="button"
+                      onClick={playFilm}
+                      className="inline-flex items-center gap-2 rounded-md bg-star px-7 py-3 text-lg font-bold text-black hover:brightness-110"
+                    >
+                      <span aria-hidden="true">&#9654;</span> Watch full {d.kind === "movie" ? "film" : "series"}
+                    </button>
+                  )}
                   {d.trailerKey && (
                     <button
                       type="button"
@@ -163,21 +169,16 @@ const Details = () => {
                       <span aria-hidden="true">&#9654;</span> Play trailer
                     </button>
                   )}
-                  {watchLabel && where?.link ? (
-                    <a
-                      href={where.link}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-2 rounded-md bg-star px-6 py-3 font-bold text-black hover:brightness-110"
-                    >
-                      {watchLabel} <span aria-hidden="true">&#8599;</span>
-                    </a>
-                  ) : (
-                    <a href="#where" className="inline-flex items-center rounded-md bg-white/15 px-6 py-3 font-bold hover:bg-white/25">
-                      Where to watch
-                    </a>
-                  )}
                 </div>
+                <p className="mt-3 max-w-xl text-sm text-muted" aria-live="polite">
+                  {checking && "Checking for a free full version\u2026"}
+                  {!checking && !source && (
+                    <>
+                      A free full version of this {d.kind === "movie" ? "film" : "series"} is not in our library yet.{" "}
+                      <Link to="/classics" className="text-star underline">Browse free full-length films</Link>
+                    </>
+                  )}
+                </p>
 
                 <dl className="mt-6 grid max-w-xl gap-1 text-sm sm:grid-cols-2">
                   {d.countries.length > 0 && (
@@ -192,60 +193,37 @@ const Details = () => {
           </section>
 
           <div className="mx-auto mt-8 max-w-6xl space-y-12">
-            {d.trailerKey && (
-              <section aria-labelledby="trailer-h">
-                <h2 id="trailer-h" className="mb-3 text-2xl font-bold">Trailer</h2>
-                <div className="max-w-3xl"><Trailer videoKey={d.trailerKey} title={d.title} playing={playing} onPlay={playTrailer} /></div>
+            {source && (
+              <section id="watch" aria-labelledby="watch-h" className="scroll-mt-24">
+                <h2 id="watch-h" className="mb-3 text-2xl font-bold">Watch full {d.kind === "movie" ? "film" : "series"}</h2>
+                <div className="aspect-video w-full max-w-4xl overflow-hidden rounded-xl bg-black">
+                  {filmPlaying ? (
+                    source.type === "file" ? (
+                      <video className="h-full w-full" src={source.src} controls autoPlay playsInline title={`${d.title}`} />
+                    ) : (
+                      <iframe className="h-full w-full" src={source.src} title={`Watch ${d.title}`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen />
+                    )
+                  ) : (
+                    <button type="button" onClick={playFilm} className="group relative block h-full w-full" aria-label={`Play ${d.title}`}>
+                      {(d.backdrop || d.poster) && (
+                        <img src={img((d.backdrop || d.poster) as string, d.backdrop ? "w780" : "w500")} alt="" className="h-full w-full object-cover opacity-70" />
+                      )}
+                      <span className="absolute inset-0 grid place-items-center">
+                        <span className="grid h-20 w-20 place-items-center rounded-full bg-star text-3xl text-black transition group-hover:scale-105">&#9654;</span>
+                      </span>
+                    </button>
+                  )}
+                </div>
+                {source.credit && <p className="mt-2 text-xs text-muted">{source.credit}</p>}
               </section>
             )}
 
-            <section id="where" aria-labelledby="where-h" className="scroll-mt-24">
-              <div className="mb-3 flex flex-wrap items-center gap-4">
-                <h2 id="where-h" className="text-2xl font-bold">Where to watch</h2>
-                {regions.length > 0 && (
-                  <label className="text-sm text-muted">
-                    <span className="sr-only">Country</span>
-                    <select
-                      value={activeRegion}
-                      onChange={(e) => setRegion(e.target.value)}
-                      className="rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-cream"
-                    >
-                      {regions.map((r) => (
-                        <option key={r} value={r}>{regionName(r)}</option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-              </div>
-              {where ? (
-                <div className="space-y-4">
-                  {([["Watch free", where.free], ["Free with ads", where.ads], ["Stream with a subscription", where.stream], ["Rent", where.rent], ["Buy", where.buy]] as const).map(
-                    ([label, list]) =>
-                      list.length > 0 && (
-                        <div key={label}>
-                          <h3 className="text-sm font-bold uppercase tracking-wide text-muted">{label}</h3>
-                          <ul className="mt-2 flex flex-wrap gap-3">
-                            {list.map((p) => (
-                              <li key={p.id} className="flex items-center gap-2 rounded-lg bg-surface px-3 py-2 text-sm">
-                                {p.logo && <img src={img(p.logo, "w185")} alt="" className="h-8 w-8 rounded" />}
-                                {p.name}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      ),
-                  )}
-                  {where.link && (
-                    <a href={where.link} target="_blank" rel="noreferrer" className="inline-block text-sm font-semibold text-star underline">
-                      See all options for {regionName(activeRegion)}
-                    </a>
-                  )}
-                </div>
-              ) : (
-                <p className="text-muted">No streaming information is listed for this title yet.</p>
-              )}
-              <p className="mt-3 text-xs text-muted">Streaming availability data provided by JustWatch.</p>
-            </section>
+            {d.trailerKey && (
+              <section aria-labelledby="trailer-h">
+                <h2 id="trailer-h" className="mb-3 text-2xl font-bold">Trailer</h2>
+                <div className="max-w-3xl"><Trailer videoKey={d.trailerKey} title={d.title} playing={trailerPlaying} onPlay={playTrailer} /></div>
+              </section>
+            )}
 
             {d.cast.length > 0 && (
               <section aria-labelledby="cast-h">
