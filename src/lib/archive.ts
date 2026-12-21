@@ -79,3 +79,35 @@ export async function classic(id: string, signal?: AbortSignal): Promise<Archive
   if (!r.items[0]) throw new TmdbError(404, "not found");
   return r.items[0];
 }
+
+const normalize = (t: string) =>
+  t
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/^(the|a|an) /, "");
+
+/**
+ * Looks for a free, full-length copy of a film in the Internet Archive.
+ * The match is strict, so a remake or a different film with a similar name is never shown by mistake:
+ * the title must be the same, and the year within one year (or, if the Archive lists no year, the film must be from 1970 or earlier).
+ */
+export async function findFreeFilm(title: string, year: string, signal?: AbortSignal): Promise<ArchiveFilm | null> {
+  const y = Number(year);
+  if (!y) return null;
+  const words = title.replace(/[^\p{L}\p{N}\s]/gu, " ").trim().split(/\s+/).filter(Boolean).slice(0, 6);
+  if (!words.length) return null;
+  const r = await run(`${BASE} AND title:(${words.join(" AND ")})`, 1, "downloads desc", signal);
+  const want = normalize(title);
+  return (
+    r.items.find((f) => {
+      if (normalize(f.title) !== want) return false;
+      const fy = Number(f.year);
+      return fy ? Math.abs(fy - y) <= 1 : y <= 1970;
+    }) ?? null
+  );
+}
