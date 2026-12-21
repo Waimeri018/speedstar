@@ -17,8 +17,7 @@ const Footer = () => (
       <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer" className="underline hover:text-star">
         TMDB
       </a>
-      . This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming availability data provided by
-      JustWatch.
+      . This product uses the TMDB API but is not endorsed or certified by TMDB.
     </p>
     <p className="mt-2">
       Free full-length films are streamed from the{" "}
