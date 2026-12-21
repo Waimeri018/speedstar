@@ -34,7 +34,7 @@ const Rail = ({ title, to, subtitle, children }: Props) => {
         </button>
         <div
           ref={scroller}
-          className="no-scrollbar flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 py-4 sm:scroll-px-8 sm:px-8 lg:scroll-px-14 lg:px-14"
+          className="no-scrollbar flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 py-4 sm:scroll-px-8 sm:px-8 lg:scroll-px-14 lg:px-14"
         >
           {children}
         </div>
