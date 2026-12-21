@@ -48,8 +48,6 @@ export type Summary = {
 
 export type Page = { items: Summary[]; page: number; totalPages: number; totalResults: number };
 export type Named = { id: number; name: string };
-export type Provider = { id: number; name: string; logo: string | null };
-export type Availability = { link: string; free: Provider[]; ads: Provider[]; stream: Provider[]; rent: Provider[]; buy: Provider[] };
 export type CastMember = { id: number; name: string; character: string; photo: string | null };
 
 export type TitleDetails = Summary & {
@@ -62,7 +60,6 @@ export type TitleDetails = Summary & {
   cast: CastMember[];
   trailerKey: string | null;
   recommendations: Summary[];
-  availability: Record<string, Availability>;
 };
 
 // ---------- Raw TMDB shapes (only the fields we use) ----------
@@ -82,7 +79,6 @@ type RawItem = {
   genre_ids?: number[];
 };
 type RawPage = { page?: number; results?: RawItem[]; total_pages?: number; total_results?: number };
-type RawProvider = { provider_id: number; provider_name: string; logo_path?: string | null };
 type RawDetails = RawItem & {
   tagline?: string;
   runtime?: number;
@@ -96,9 +92,6 @@ type RawDetails = RawItem & {
   videos?: { results?: { key: string; site: string; type: string; official?: boolean }[] };
   credits?: { cast?: { id: number; name: string; character?: string; profile_path?: string | null }[] };
   recommendations?: RawPage;
-  "watch/providers"?: {
-    results?: Record<string, { link?: string; free?: RawProvider[]; ads?: RawProvider[]; flatrate?: RawProvider[]; rent?: RawProvider[]; buy?: RawProvider[] }>;
-  };
 };
 
 // ---------- Mapping ----------
@@ -124,9 +117,6 @@ const toPage = (r: RawPage, fallback: MediaKind = "movie"): Page => ({
   totalPages: Math.min(r.total_pages || 1, MAX_PAGES),
   totalResults: r.total_results || 0,
 });
-
-const toProviders = (list?: RawProvider[]): Provider[] =>
-  (list || []).map((p) => ({ id: p.provider_id, name: p.provider_name, logo: p.logo_path || null }));
 
 const fmtRuntime = (min?: number) => (min ? `${Math.floor(min / 60) ? `${Math.floor(min / 60)}h ` : ""}${min % 60}m` : "");
 
@@ -183,7 +173,6 @@ export type DiscoverOptions = {
   genre?: string;
   country?: string;
   sort?: Sort;
-  freeIn?: string;
   year?: string;
   language?: string;
   minRating?: string;
@@ -199,11 +188,6 @@ export function discover(kind: MediaKind, o: DiscoverOptions = {}, signal?: Abor
     with_origin_country: o.country,
     include_adult: "false",
   };
-  // Only titles that can be watched at no cost (free, or free with ads) in the chosen country.
-  if (o.freeIn) {
-    params.watch_region = o.freeIn;
-    params.with_watch_monetization_types = "free|ads";
-  }
   if (o.year) params[kind === "movie" ? "primary_release_year" : "first_air_date_year"] = o.year;
   if (o.language) params.with_original_language = o.language;
   if (o.company) params.with_companies = o.company;
@@ -263,7 +247,7 @@ export const searchCompanies = (query: string, signal?: AbortSignal) =>
 export async function details(kind: MediaKind, id: number, signal?: AbortSignal): Promise<TitleDetails> {
   const r = await get<RawDetails>(
     `/${kind}/${id}`,
-    { append_to_response: "videos,credits,recommendations,watch/providers", include_video_language: "en,null" },
+    { append_to_response: "videos,credits,recommendations", include_video_language: "en,null" },
     signal,
   );
   const base = toSummary(r, kind);
@@ -281,18 +265,6 @@ export async function details(kind: MediaKind, id: number, signal?: AbortSignal)
     } catch {
       // The page still works without a trailer.
     }
-  }
-
-  const availability: Record<string, Availability> = {};
-  for (const [code, a] of Object.entries(r["watch/providers"]?.results || {})) {
-    availability[code] = {
-      link: a.link || "",
-      free: toProviders(a.free),
-      ads: toProviders(a.ads),
-      stream: toProviders(a.flatrate),
-      rent: toProviders(a.rent),
-      buy: toProviders(a.buy),
-    };
   }
 
   return {
@@ -317,7 +289,6 @@ export async function details(kind: MediaKind, id: number, signal?: AbortSignal)
     })),
     trailerKey,
     recommendations: toPage(r.recommendations || {}, kind).items,
-    availability,
   };
 }
 
