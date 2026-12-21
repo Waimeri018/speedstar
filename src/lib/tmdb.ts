@@ -26,7 +26,7 @@ export const describeError = (e: unknown): string => {
     if (e.status === 429) return "Too many requests. Wait a few seconds and try again.";
     return `TMDB had a problem (error ${e.status}). Please try again.`;
   }
-  return "Could not reach TMDB. Check your internet connection and try again.";
+  return "Could not load data. Check your internet connection and try again.";
 };
 
 export const img = (path: string, size: "w185" | "w342" | "w500" | "w780" | "w1280") => `${IMG}/${size}${path}`;
@@ -140,6 +140,7 @@ async function get<T>(path: string, params: Params = {}, signal?: AbortSignal): 
   const url = new URL(API + path);
   url.searchParams.set("language", "en-US");
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") url.searchParams.set(k, String(v));
+  if (params.language === "any") url.searchParams.delete("language"); // ask for every language
   const headers: Record<string, string> = { accept: "application/json" };
   // The long "Read Access Token" goes in a header; the short v3 key goes in the URL.
   if (token.length > 60) headers.Authorization = `Bearer ${token}`;
@@ -163,12 +164,31 @@ function cached<T>(key: string, make: () => Promise<T>): Promise<T> {
 }
 
 export const trendingAll = (signal?: AbortSignal) =>
-  get<RawPage>("/trending/all/week", {}, signal).then((r) => toPage(r).items);
+  get<RawPage>("/trending/all/day", {}, signal).then((r) => toPage(r).items);
 
-export const trending = (kind: MediaKind, signal?: AbortSignal) =>
-  get<RawPage>(`/trending/${kind}/week`, {}, signal).then((r) => toPage(r, kind).items);
+/** What people are watching right now ("day") or this week. */
+export const trending = (kind: MediaKind, signal?: AbortSignal, span: "day" | "week" = "day") =>
+  get<RawPage>(`/trending/${kind}/${span}`, {}, signal).then((r) => toPage(r, kind).items);
 
-export type DiscoverOptions = { page?: number; genre?: string; country?: string; sort?: Sort; freeIn?: string };
+export type ListPath = "movie/now_playing" | "movie/upcoming" | "movie/popular" | "tv/airing_today" | "tv/on_the_air" | "tv/popular";
+
+/** TMDB's own always-fresh lists, such as "now in cinemas" and "airing today". */
+export const listing = (path: ListPath, region?: string, signal?: AbortSignal) => {
+  const kind: MediaKind = path.startsWith("tv") ? "tv" : "movie";
+  return get<RawPage>(`/${path}`, { region: kind === "movie" ? region : undefined }, signal).then((r) => toPage(r, kind).items);
+};
+
+export type DiscoverOptions = {
+  page?: number;
+  genre?: string;
+  country?: string;
+  sort?: Sort;
+  freeIn?: string;
+  year?: string;
+  language?: string;
+  minRating?: string;
+  company?: string;
+};
 
 /** Browse everything TMDB knows about, filtered by genre, country of origin and sort order. */
 export function discover(kind: MediaKind, o: DiscoverOptions = {}, signal?: AbortSignal): Promise<Page> {
@@ -184,9 +204,16 @@ export function discover(kind: MediaKind, o: DiscoverOptions = {}, signal?: Abor
     params.watch_region = o.freeIn;
     params.with_watch_monetization_types = "free|ads";
   }
+  if (o.year) params[kind === "movie" ? "primary_release_year" : "first_air_date_year"] = o.year;
+  if (o.language) params.with_original_language = o.language;
+  if (o.company) params.with_companies = o.company;
+  if (o.minRating) {
+    params["vote_average.gte"] = o.minRating;
+    params["vote_count.gte"] = 20; // a rating only means something with a few votes behind it
+  }
   if (o.sort === "top") {
     params.sort_by = "vote_average.desc";
-    params["vote_count.gte"] = o.country ? 50 : 300; // keeps one-vote wonders out of the top
+    params["vote_count.gte"] = Math.max(Number(params["vote_count.gte"] || 0), o.country || o.company || o.year ? 50 : 300); // keeps one-vote wonders out of the top
   } else if (o.sort === "new") {
     params.sort_by = `${dateField}.desc`;
     params[`${dateField}.lte`] = new Date().toISOString().slice(0, 10);
@@ -215,6 +242,24 @@ export const countries = () =>
     ),
   );
 
+export type Language = { code: string; name: string };
+export const languages = () =>
+  cached("languages", () =>
+    get<{ iso_639_1: string; english_name: string }[]>("/configuration/languages").then((r) =>
+      r
+        .filter((l) => l.english_name && l.iso_639_1 !== "xx")
+        .map((l) => ({ code: l.iso_639_1, name: l.english_name }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    ),
+  );
+
+export type Company = { id: number; name: string; country: string };
+/** Find a production company or studio by name, to browse everything it has made. */
+export const searchCompanies = (query: string, signal?: AbortSignal) =>
+  get<{ results?: { id: number; name: string; origin_country?: string }[] }>("/search/company", { query }, signal).then((r) =>
+    (r.results || []).slice(0, 8).map((c) => ({ id: c.id, name: c.name, country: c.origin_country || "" })),
+  );
+
 export async function details(kind: MediaKind, id: number, signal?: AbortSignal): Promise<TitleDetails> {
   const r = await get<RawDetails>(
     `/${kind}/${id}`,
@@ -225,6 +270,18 @@ export async function details(kind: MediaKind, id: number, signal?: AbortSignal)
   const vids = (r.videos?.results || []).filter((v) => v.site === "YouTube");
   const trailer =
     vids.find((v) => v.type === "Trailer" && v.official) || vids.find((v) => v.type === "Trailer") || vids.find((v) => v.type === "Teaser");
+
+  let trailerKey = trailer?.key || null;
+  if (!trailerKey) {
+    // Nothing in English: accept a trailer in any language rather than none at all.
+    try {
+      const any = await get<{ results?: { key: string; site: string; type: string }[] }>(`/${kind}/${id}/videos`, { language: "any" }, signal);
+      const yt = (any.results || []).filter((v) => v.site === "YouTube");
+      trailerKey = (yt.find((v) => v.type === "Trailer") || yt.find((v) => v.type === "Teaser") || yt[0])?.key || null;
+    } catch {
+      // The page still works without a trailer.
+    }
+  }
 
   const availability: Record<string, Availability> = {};
   for (const [code, a] of Object.entries(r["watch/providers"]?.results || {})) {
@@ -258,7 +315,7 @@ export async function details(kind: MediaKind, id: number, signal?: AbortSignal)
       character: c.character || "",
       photo: c.profile_path || null,
     })),
-    trailerKey: trailer?.key || null,
+    trailerKey,
     recommendations: toPage(r.recommendations || {}, kind).items,
     availability,
   };
