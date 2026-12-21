@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import Layout from "./components/Layout";
 import Index from "./pages/Index";
 import Live from "./pages/Live";
@@ -6,6 +6,8 @@ import Movies from "./pages/Movies";
 import Series from "./pages/Series";
 import Search from "./pages/Search";
 import Details from "./pages/Details";
+import Classics from "./pages/Classics";
+import Classic from "./pages/Classic";
 import ComingSoon from "./pages/ComingSoon";
 import NotFound from "./pages/NotFound";
 
@@ -15,7 +17,6 @@ const upcoming = [
   { path: "/login", title: "Sign in", step: 6 },
   { path: "/signup", title: "Create account", step: 6 },
   { path: "/account", title: "Your account", step: 7 },
-  { path: "/plans", title: "Plans", step: 8 },
 ];
 
 const App = () => (
@@ -28,6 +29,9 @@ const App = () => (
         <Route path="/series" element={<Series />} />
         <Route path="/search" element={<Search />} />
         <Route path="/title/:kind/:id" element={<Details />} />
+        <Route path="/classics" element={<Classics />} />
+        <Route path="/classics/:id" element={<Classic />} />
+        <Route path="/plans" element={<Navigate to="/" replace />} />
         {upcoming.map((p) => (
           <Route key={p.path} path={p.path} element={<ComingSoon title={p.title} step={p.step} />} />
         ))}
