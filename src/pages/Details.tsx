@@ -9,29 +9,26 @@ import Rail from "../components/Rail";
 import SetupNotice from "../components/SetupNotice";
 import Tile from "../components/Tile";
 
-const Trailer = ({ videoKey, title }: { videoKey: string; title: string }) => {
-  const [playing, setPlaying] = useState(false);
-  return (
-    <div id="trailer" className="aspect-video w-full overflow-hidden rounded-xl bg-surface">
-      {playing ? (
-        <iframe
-          className="h-full w-full"
-          src={`https://www.youtube-nocookie.com/embed/${videoKey}?autoplay=1&rel=0`}
-          title={`${title} trailer`}
-          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-          allowFullScreen
-        />
-      ) : (
-        <button type="button" onClick={() => setPlaying(true)} className="group relative block h-full w-full" aria-label={`Play ${title} trailer`}>
-          <img src={`https://i.ytimg.com/vi/${videoKey}/hqdefault.jpg`} alt="" className="h-full w-full object-cover" />
-          <span className="absolute inset-0 grid place-items-center bg-black/30 transition group-hover:bg-black/10">
-            <span className="grid h-16 w-16 place-items-center rounded-full bg-star text-2xl text-black">&#9654;</span>
-          </span>
-        </button>
-      )}
-    </div>
-  );
-};
+const Trailer = ({ videoKey, title, playing, onPlay }: { videoKey: string; title: string; playing: boolean; onPlay: () => void }) => (
+  <div id="trailer" className="aspect-video w-full overflow-hidden rounded-xl bg-surface">
+    {playing ? (
+      <iframe
+        className="h-full w-full"
+        src={`https://www.youtube-nocookie.com/embed/${videoKey}?autoplay=1&rel=0`}
+        title={`${title} trailer`}
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+        allowFullScreen
+      />
+    ) : (
+      <button type="button" onClick={onPlay} className="group relative block h-full w-full" aria-label={`Play ${title} trailer`}>
+        <img src={`https://i.ytimg.com/vi/${videoKey}/hqdefault.jpg`} alt="" className="h-full w-full object-cover" />
+        <span className="absolute inset-0 grid place-items-center bg-black/30 transition group-hover:bg-black/10">
+          <span className="grid h-16 w-16 place-items-center rounded-full bg-star text-2xl text-black">&#9654;</span>
+        </span>
+      </button>
+    )}
+  </div>
+);
 
 const Details = () => {
   const { kind = "", id = "" } = useParams();
@@ -42,10 +39,12 @@ const Details = () => {
     REFRESH_SECONDS,
   );
   const [region, setRegion] = useState("");
+  const [playing, setPlaying] = useState(false);
 
   // Runs when a different title opens, not on every background refresh.
   const openedId = d ? `${d.kind}-${d.id}` : "";
   useEffect(() => {
+    setPlaying(false);
     if (d) {
       addRecent({ id: d.id, kind: d.kind, title: d.title });
       window.scrollTo?.(0, 0);
@@ -62,6 +61,21 @@ const Details = () => {
     return d.availability.US ? "US" : regions[0] || "";
   }, [d, region, regions]);
   const where = d && activeRegion ? d.availability[activeRegion] : undefined;
+
+  const playTrailer = () => {
+    setPlaying(true);
+    document.getElementById("trailer")?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+  };
+  // The best way to watch right now: free first, then a subscription service, then rent or buy.
+  const watchLabel = where
+    ? where.free.length || where.ads.length
+      ? "Watch free now"
+      : where.stream.length
+        ? "Watch now"
+        : where.rent.length || where.buy.length
+          ? "Rent or buy"
+          : ""
+    : "";
 
   if (!valid) {
     return (
@@ -136,17 +150,33 @@ const Details = () => {
                   </ul>
                 )}
 
-                <p className="mt-5 max-w-3xl text-lg text-cream/90">{d.overview || "No description is available yet."}</p>
+                <h2 className="mt-6 text-sm font-bold uppercase tracking-[0.2em] text-muted">The story</h2>
+                <p className="mt-1 max-w-3xl text-lg text-cream/90">{d.overview || "No description is available yet."}</p>
 
                 <div className="mt-6 flex flex-wrap gap-3">
                   {d.trailerKey && (
-                    <a href="#trailer" className="inline-flex items-center gap-2 rounded-md bg-cream px-6 py-3 font-bold text-ink hover:bg-cream/80">
-                      <span aria-hidden="true">&#9654;</span> Watch trailer
+                    <button
+                      type="button"
+                      onClick={playTrailer}
+                      className="inline-flex items-center gap-2 rounded-md bg-cream px-6 py-3 font-bold text-ink hover:bg-cream/80"
+                    >
+                      <span aria-hidden="true">&#9654;</span> Play trailer
+                    </button>
+                  )}
+                  {watchLabel && where?.link ? (
+                    <a
+                      href={where.link}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-2 rounded-md bg-star px-6 py-3 font-bold text-black hover:brightness-110"
+                    >
+                      {watchLabel} <span aria-hidden="true">&#8599;</span>
+                    </a>
+                  ) : (
+                    <a href="#where" className="inline-flex items-center rounded-md bg-white/15 px-6 py-3 font-bold hover:bg-white/25">
+                      Where to watch
                     </a>
                   )}
-                  <a href="#where" className="inline-flex items-center rounded-md bg-white/15 px-6 py-3 font-bold hover:bg-white/25">
-                    Where to watch
-                  </a>
                 </div>
 
                 <dl className="mt-6 grid max-w-xl gap-1 text-sm sm:grid-cols-2">
@@ -165,7 +195,7 @@ const Details = () => {
             {d.trailerKey && (
               <section aria-labelledby="trailer-h">
                 <h2 id="trailer-h" className="mb-3 text-2xl font-bold">Trailer</h2>
-                <div className="max-w-3xl"><Trailer videoKey={d.trailerKey} title={d.title} /></div>
+                <div className="max-w-3xl"><Trailer videoKey={d.trailerKey} title={d.title} playing={playing} onPlay={playTrailer} /></div>
               </section>
             )}
 
