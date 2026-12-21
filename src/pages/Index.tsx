@@ -8,7 +8,7 @@ import Rail from "../components/Rail";
 import SetupNotice from "../components/SetupNotice";
 import TmdbHero from "../components/TmdbHero";
 import { getRecent } from "../lib/recent";
-import { discover, guessRegion, listing, recommendations, regionName, trending } from "../lib/tmdb";
+import { discover, guessRegion, listing, recommendations, trending } from "../lib/tmdb";
 
 const live = matches.filter((m) => m.live);
 const upcoming = matches.filter((m) => !m.live);
@@ -38,12 +38,6 @@ const Index = () => {
         <DataRail eager title="Trending series today" to="/series" load={(s) => trending("tv", s)} />
         <DataRail title="Now in cinemas" subtitle="Playing on the big screen this week" to="/movies" load={(s) => listing("movie/now_playing", region, s)} />
         <DataRail title="Airing on TV today" to="/series" load={(s) => listing("tv/airing_today", undefined, s)} />
-        <DataRail
-          title={`Free to watch in ${regionName(region)}`}
-          subtitle="Films you can watch at no cost, free or with ads"
-          to={`/movies?free=${region}`}
-          load={(s) => discover("movie", { freeIn: region }, s).then((p) => p.items)}
-        />
         <ClassicsRail />
         <DataRail title="Coming soon" subtitle="Upcoming releases" load={(s) => listing("movie/upcoming", region, s)} />
 
