@@ -4,10 +4,12 @@ import { useAsync } from "../hooks/useAsync";
 import { REFRESH_SECONDS } from "../lib/config";
 import { addRecent } from "../lib/recent";
 import { findFreeFilm } from "../lib/archive";
-import { findInLibrary, type WatchSource } from "../lib/library";
+import { episodesInLibrary, findEpisode, findInLibrary, type WatchSource } from "../lib/library";
 import { details, img, languageName, regionName, type MediaKind } from "../lib/tmdb";
+import Player from "../components/Player";
 import Rating from "../components/Rating";
 import Rail from "../components/Rail";
+import Seasons from "../components/Seasons";
 import SetupNotice from "../components/SetupNotice";
 import Tile from "../components/Tile";
 
@@ -41,23 +43,33 @@ const Details = () => {
     REFRESH_SECONDS,
   );
   const [trailerPlaying, setTrailerPlaying] = useState(false);
-  const [filmPlaying, setFilmPlaying] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [episode, setEpisode] = useState<{ season: number; number: number; name: string } | null>(null);
 
-  // A free full version: first anything you added in src/data/library.ts, then a strict match in the Internet Archive.
-  const fromLibrary = d ? findInLibrary(d.kind, d.id) : null;
+  // Servers: everything you added in src/data/library.ts, plus a strict free match in the Internet Archive (films only).
   const archive = useAsync(
-    (signal) => (d && d.kind === "movie" && !fromLibrary ? findFreeFilm(d.title, d.year, signal) : Promise.resolve(null)),
+    (signal) => (d && d.kind === "movie" ? findFreeFilm(d.title, d.year, signal) : Promise.resolve(null)),
     [d ? `${d.kind}-${d.id}` : ""],
   );
-  const source: WatchSource | null =
-    fromLibrary || (archive.data ? { type: "frame", src: archive.data.embed, credit: "Streamed free from the Internet Archive." } : null);
-  const checking = !!d && !fromLibrary && d.kind === "movie" && archive.loading;
+  const titleSources: WatchSource[] = d
+    ? [
+        ...findInLibrary(d.kind, d.id),
+        ...(archive.data
+          ? [{ type: "frame" as const, src: archive.data.embed, name: "Internet Archive", credit: "Streamed free from the Internet Archive." }]
+          : []),
+      ]
+    : [];
+  const episodeSources = d && d.kind === "tv" && episode ? findEpisode(d.id, episode.season, episode.number) : [];
+  const sources = episode ? episodeSources : titleSources;
+  const playableEpisodes = d && d.kind === "tv" ? episodesInLibrary(d.id) : new Set<string>();
+  const checking = !!d && d.kind === "movie" && archive.loading && titleSources.length === 0;
 
   // Runs when a different title opens, not on every background refresh.
   const openedId = d ? `${d.kind}-${d.id}` : "";
   useEffect(() => {
     setTrailerPlaying(false);
-    setFilmPlaying(false);
+    setPlaying(false);
+    setEpisode(null);
     if (d) {
       addRecent({ id: d.id, kind: d.kind, title: d.title });
       window.scrollTo?.(0, 0);
@@ -65,13 +77,20 @@ const Details = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openedId]);
 
+  const scrollTo = (elId: string) => document.getElementById(elId)?.scrollIntoView?.({ behavior: "smooth", block: "center" });
   const playTrailer = () => {
     setTrailerPlaying(true);
-    document.getElementById("trailer")?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    scrollTo("trailer");
   };
-  const playFilm = () => {
-    setFilmPlaying(true);
-    document.getElementById("watch")?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+  const playFull = () => {
+    setEpisode(null);
+    setPlaying(true);
+    scrollTo("watch");
+  };
+  const playEpisode = (season: number, number: number, name: string) => {
+    setEpisode({ season, number, name });
+    setPlaying(true);
+    scrollTo("watch");
   };
 
   if (!valid) {
@@ -82,6 +101,12 @@ const Details = () => {
       </div>
     );
   }
+
+  const noun = d?.kind === "movie" ? "film" : "series";
+  const hasFull = titleSources.length > 0;
+  const hasEpisodes = playableEpisodes.size > 0;
+  const showPlayer = sources.length > 0;
+  const playerLabel = episode && d ? `${d.title}, season ${episode.season} episode ${episode.number}: ${episode.name}` : d?.title || "";
 
   return (
     <>
@@ -151,20 +176,28 @@ const Details = () => {
                 <p className="mt-1 max-w-3xl text-lg text-cream/90">{d.overview || "No description is available yet."}</p>
 
                 <div className="mt-6 flex flex-wrap items-center gap-3">
-                  {source && (
+                  {hasFull ? (
                     <button
                       type="button"
-                      onClick={playFilm}
-                      className="inline-flex items-center gap-2 rounded-md bg-star px-7 py-3 text-lg font-bold text-black hover:brightness-110"
+                      onClick={playFull}
+                      className="inline-flex items-center gap-2 rounded-md bg-star px-8 py-3 text-lg font-bold text-black hover:brightness-110"
                     >
-                      <span aria-hidden="true">&#9654;</span> Watch full {d.kind === "movie" ? "film" : "series"}
+                      <span aria-hidden="true">&#9654;</span> Play
                     </button>
-                  )}
+                  ) : hasEpisodes ? (
+                    <a href="#episodes" className="inline-flex items-center gap-2 rounded-md bg-star px-8 py-3 text-lg font-bold text-black hover:brightness-110">
+                      <span aria-hidden="true">&#9654;</span> Choose an episode
+                    </a>
+                  ) : null}
                   {d.trailerKey && (
                     <button
                       type="button"
                       onClick={playTrailer}
-                      className="inline-flex items-center gap-2 rounded-md bg-cream px-6 py-3 font-bold text-ink hover:bg-cream/80"
+                      className={
+                        hasFull || hasEpisodes
+                          ? "inline-flex items-center gap-2 rounded-md bg-cream px-6 py-3 font-bold text-ink hover:bg-cream/80"
+                          : "inline-flex items-center gap-2 rounded-md bg-star px-8 py-3 text-lg font-bold text-black hover:brightness-110"
+                      }
                     >
                       <span aria-hidden="true">&#9654;</span> Play trailer
                     </button>
@@ -172,9 +205,9 @@ const Details = () => {
                 </div>
                 <p className="mt-3 max-w-xl text-sm text-muted" aria-live="polite">
                   {checking && "Checking for a free full version\u2026"}
-                  {!checking && !source && (
+                  {!checking && !hasFull && !hasEpisodes && (
                     <>
-                      A free full version of this {d.kind === "movie" ? "film" : "series"} is not in our library yet.{" "}
+                      A free full version of this {noun} is not in our library yet.{" "}
                       <Link to="/classics" className="text-star underline">Browse free full-length films</Link>
                     </>
                   )}
@@ -193,29 +226,32 @@ const Details = () => {
           </section>
 
           <div className="mx-auto mt-8 max-w-6xl space-y-12">
-            {source && (
+            {showPlayer && (
               <section id="watch" aria-labelledby="watch-h" className="scroll-mt-24">
-                <h2 id="watch-h" className="mb-3 text-2xl font-bold">Watch full {d.kind === "movie" ? "film" : "series"}</h2>
-                <div className="aspect-video w-full max-w-4xl overflow-hidden rounded-xl bg-black">
-                  {filmPlaying ? (
-                    source.type === "file" ? (
-                      <video className="h-full w-full" src={source.src} controls autoPlay playsInline title={`${d.title}`} />
-                    ) : (
-                      <iframe className="h-full w-full" src={source.src} title={`Watch ${d.title}`} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen />
-                    )
-                  ) : (
-                    <button type="button" onClick={playFilm} className="group relative block h-full w-full" aria-label={`Play ${d.title}`}>
-                      {(d.backdrop || d.poster) && (
-                        <img src={img((d.backdrop || d.poster) as string, d.backdrop ? "w780" : "w500")} alt="" className="h-full w-full object-cover opacity-70" />
-                      )}
-                      <span className="absolute inset-0 grid place-items-center">
-                        <span className="grid h-20 w-20 place-items-center rounded-full bg-star text-3xl text-black transition group-hover:scale-105">&#9654;</span>
-                      </span>
-                    </button>
-                  )}
-                </div>
-                {source.credit && <p className="mt-2 text-xs text-muted">{source.credit}</p>}
+                <h2 id="watch-h" className="mb-3 text-2xl font-bold">
+                  {episode ? `Season ${episode.season}, episode ${episode.number}: ${episode.name}` : `Watch the full ${noun}`}
+                </h2>
+                <Player
+                  key={sources.map((s) => s.src).join("|")}
+                  title={d.title}
+                  label={playerLabel}
+                  sources={sources}
+                  playing={playing}
+                  onPlay={() => setPlaying(true)}
+                  cover={d.backdrop ? img(d.backdrop, "w780") : d.poster ? img(d.poster, "w500") : null}
+                />
               </section>
+            )}
+
+            {d.kind === "tv" && (
+              <Seasons
+                tvId={d.id}
+                seasons={d.seasons}
+                episodeCount={d.episodeCount}
+                playable={(s, e) => playableEpisodes.has(`${s}-${e}`)}
+                onPlay={playEpisode}
+                current={episode ? { season: episode.season, episode: episode.number } : null}
+              />
             )}
 
             {d.trailerKey && (
