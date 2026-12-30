@@ -48,11 +48,15 @@ export type Summary = {
 
 export type Page = { items: Summary[]; page: number; totalPages: number; totalResults: number };
 export type Named = { id: number; name: string };
+export type SeasonInfo = { number: number; name: string; episodes: number; year: string };
+export type Episode = { number: number; name: string; overview: string; still: string | null; date: string; runtime: number };
 export type CastMember = { id: number; name: string; character: string; photo: string | null };
 
 export type TitleDetails = Summary & {
   tagline: string;
   length: string;
+  seasons: SeasonInfo[];
+  episodeCount: number;
   status: string;
   genres: Named[];
   countries: string[];
@@ -84,6 +88,7 @@ type RawDetails = RawItem & {
   runtime?: number;
   number_of_seasons?: number;
   number_of_episodes?: number;
+  seasons?: { season_number: number; name?: string; episode_count?: number; air_date?: string | null }[];
   status?: string;
   genres?: Named[];
   original_language?: string;
@@ -267,6 +272,18 @@ export async function details(kind: MediaKind, id: number, signal?: AbortSignal)
     }
   }
 
+  const seasons: SeasonInfo[] = (r.seasons || [])
+    .filter((s) => (s.episode_count || 0) > 0)
+    .map((s) => ({
+      number: s.season_number,
+      name: s.season_number === 0 ? "Specials" : s.name || `Season ${s.season_number}`,
+      episodes: s.episode_count || 0,
+      year: (s.air_date || "").slice(0, 4),
+    }))
+    .sort((a, b) => (a.number === 0 ? 1 : b.number === 0 ? -1 : a.number - b.number));
+  const regular = seasons.filter((s) => s.number > 0);
+  const episodeCount = r.number_of_episodes || regular.reduce((n, s) => n + s.episodes, 0);
+
   return {
     ...base,
     kind,
@@ -275,8 +292,10 @@ export async function details(kind: MediaKind, id: number, signal?: AbortSignal)
       kind === "movie"
         ? fmtRuntime(r.runtime)
         : r.number_of_seasons
-          ? `${r.number_of_seasons} ${r.number_of_seasons === 1 ? "season" : "seasons"}`
+          ? `${r.number_of_seasons} ${r.number_of_seasons === 1 ? "season" : "seasons"}${episodeCount ? ` \u00b7 ${episodeCount.toLocaleString()} ${episodeCount === 1 ? "episode" : "episodes"}` : ""}`
           : "",
+    seasons,
+    episodeCount,
     status: r.status || "",
     genres: r.genres || [],
     countries: r.origin_country || (r.production_countries || []).map((c) => c.iso_3166_1),
@@ -293,6 +312,23 @@ export async function details(kind: MediaKind, id: number, signal?: AbortSignal)
 }
 
 // ---------- Display helpers ----------
+
+/** Every episode of one season of a series. */
+export const seasonEpisodes = (tvId: number, season: number, signal?: AbortSignal): Promise<Episode[]> =>
+  get<{ episodes?: { episode_number: number; name?: string; overview?: string; still_path?: string | null; air_date?: string | null; runtime?: number | null }[] }>(
+    `/tv/${tvId}/season/${season}`,
+    {},
+    signal,
+  ).then((r) =>
+    (r.episodes || []).map((e) => ({
+      number: e.episode_number,
+      name: e.name || `Episode ${e.episode_number}`,
+      overview: e.overview || "",
+      still: e.still_path || null,
+      date: e.air_date || "",
+      runtime: e.runtime || 0,
+    })),
+  );
 
 export const regionName = (code: string) => {
   try {
